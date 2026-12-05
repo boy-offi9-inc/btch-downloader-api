@@ -154,7 +154,7 @@ Cheap liveness check — this is what Railway/Render/Docker health checks hit.
 
 - Every response carries an `X-Request-Id` header (a caller-supplied one is kept if it looks sane). Errors repeat it as `error.requestId`, and it's in the server log line, so a user's report can be matched to the exact request.
 - Identical `/api/download` requests that arrive while one is already running share a single upstream call (reqkit's `withDedupe`), so a burst on one URL can't multiply provider traffic.
-- Successful `/api/download` responses are cached in memory for `CACHE_TTL_MS`. Cached responses carry `X-Cache: HIT` (fresh ones `MISS`). Failures are never cached. On Vercel each serverless instance has its own cache.
+- Successful `/api/download` responses are cached in memory for `CACHE_TTL_MS`. Cached responses carry `X-Cache: HIT` (fresh ones `MISS`, and a request that joined an in-flight duplicate upstream call reports `DEDUPED`). Failures are never cached. On Vercel each serverless instance has its own cache.
 
 ### `GET /api/platforms`
 

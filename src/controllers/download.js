@@ -214,6 +214,10 @@ const resolveOnce = withDedupe(resolveDownload, {
   keyFn: (platform, rawQuery, _normalizedQuery, appliedLimit) => JSON.stringify([platform, rawQuery, appliedLimit]),
 });
 
+// Promises for in-flight upstream resolutions, keyed by the same cache key —
+// used to tell a deduped (shared) response apart from a fresh fetch.
+const inflightPromises = new Map();
+
 /**
  * GET /api/download/:platform?url=...  (or ?query=... for search-based platforms)
  * Generic handler shared by every platform route.
@@ -263,10 +267,23 @@ async function download(req, res) {
   // Identical requests that arrive while one is already in flight share a
   // single upstream call (reqkit's withDedupe) instead of each hitting the
   // provider — the in-memory cache only helps once the first one has finished.
-  const body = await resolveOnce(platform, rawQuery, normalizedQuery, appliedLimit);
-
+  // A waiter on an in-flight call reports `X-Cache: DEDUPED` so callers can
+  // tell a shared response apart from a fresh upstream fetch (MISS) and a
+  // completed-cache hit (HIT). Detection is cheap: withDedupe returns the
+  // SAME promise object to every joiner, so identity-comparing against the
+  // promise held by the first caller (per cache key) marks the shared ones.
+  const promise = resolveOnce(platform, rawQuery, normalizedQuery, appliedLimit);
+  let deduped = false;
+  if (inflightPromises.has(cacheKey)) {
+    deduped = inflightPromises.get(cacheKey) === promise;
+  } else {
+    inflightPromises.set(cacheKey, promise);
+    promise.finally(() => inflightPromises.delete(cacheKey)).catch(() => {});
+  }
+  const body = await promise;
   downloadCache.set(cacheKey, body);
-  if (downloadCache.enabled) res.set("X-Cache", "MISS");
+  if (deduped) res.set("X-Cache", "DEDUPED");
+  else if (downloadCache.enabled) res.set("X-Cache", "MISS");
   applyEdgeCache(res);
   res.json(body);
 }

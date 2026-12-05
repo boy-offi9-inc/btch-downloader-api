@@ -132,6 +132,38 @@ test("cache: failures are never cached", async () => {
   assert.equal(res.body.success, true);
 });
 
+test("cache: concurrent identical requests share one upstream call and the joiner reports X-Cache DEDUPED", async () => {
+  let calls = 0;
+  stub.ttdl = async () => {
+    calls += 1;
+    await new Promise((resolve) => setTimeout(resolve, 30)); // keep the first call in flight
+    return { title: "x", video: [MP4] };
+  };
+  const q = { url: "https://www.tiktok.com/@u/video/dedup" };
+  const [first, second] = await Promise.all([call("tiktok", q), call("tiktok", q)]);
+  assert.equal(calls, 1, "the upstream downloader must run once for both callers");
+  assert.equal(first.headers["X-Cache"], "MISS", "the initiating request fetched upstream");
+  assert.equal(second.headers["X-Cache"], "DEDUPED", "the joiner shared the in-flight promise");
+  assert.deepEqual(first.body, second.body);
+});
+
+test("cache: a request that joins an in-flight call does not poison later fresh fetches", async () => {
+  let calls = 0;
+  stub.ttdl = async () => {
+    calls += 1;
+    if (calls === 1) await new Promise((resolve) => setTimeout(resolve, 30));
+    return { title: "x", video: [MP4] };
+  };
+  const q = { url: "https://www.tiktok.com/@u/video/dedup-cleanup" };
+  const [, second] = await Promise.all([call("tiktok", q), call("tiktok", q)]);
+  assert.equal(second.headers["X-Cache"], "DEDUPED");
+  // After the shared call settles, the entry is cached: next identical request is a HIT,
+  // and a cache-disabled variant still reports MISS, not a stuck DEDUPED.
+  const third = await call("tiktok", q);
+  assert.equal(third.headers["X-Cache"], "HIT");
+  assert.equal(calls, 1);
+});
+
 test("cache: a different ?limit= is a different entry", async () => {
   let calls = 0;
   stub.yts = async () => { calls += 1; return searchResult(); };

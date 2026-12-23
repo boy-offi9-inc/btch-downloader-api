@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/deploy-Railway%20%7C%20Render%20%7C%20Vercel%20%7C%20Docker-informational" alt="Deploy targets">
 </p>
 
-**No hosted demo right now** — run it locally (`npm install && npm start`) and open http://localhost:3000.
+**[Live demo](https://btch-downloader-api-green.vercel.app/)** — try the endpoint tester without running anything locally.
 
 A small, well-structured REST API that wraps the [`btch-downloader`](https://www.npmjs.com/package/btch-downloader) library, plus a built-in browser page for testing every endpoint without needing Postman.
 

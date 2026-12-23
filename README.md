@@ -26,7 +26,7 @@ Fetch public media info/download links from TikTok, Instagram, YouTube, Spotify,
 
 ## Features
 
-- 🎯 One generic route (`/api/download/:platform`) handles all 20 supported platforms
+- 🎯 One generic route (`/api/download/:platform`) handles all 17 supported platforms
 - 🧩 Adding a new platform is a one-line change (`src/config/platforms.js`)
 - 🛡️ Centralized error handling, input validation, and rate limiting (with a tighter limit on the file-streaming route)
 - 🔒 SSRF-hardened `/api/fetch-media`: private/IPv6/mapped addresses blocked at connect time, every redirect hop re-checked, optional host allowlist and size cap
